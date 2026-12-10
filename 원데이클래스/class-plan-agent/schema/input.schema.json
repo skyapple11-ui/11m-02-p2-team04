@@ -72,6 +72,12 @@
           "type": "string",
           "minLength": 1
         },
+        "researchedProduct": {
+          "title": "조사된 완성품",
+          "type": "string",
+          "minLength": 1,
+          "description": "선택. 재료비·도구·진행 순서 참고·차별화 후보·확인 질문이 어떤 완성품을 기준으로 조사됐는지. 완성품(product)과 다르면 맞지 않는 참고 입력을 빼고 10번에 경고를 싣는다. (복사본에서 추가한 항목)"
+        },
         "level": {
           "title": "난이도",
           "type": "string",

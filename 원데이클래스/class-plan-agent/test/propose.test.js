@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { proposeDesign, applyProposals, renderMarkdown, renderHtml, validateInput } from '../src/index.js';
+import { proposeDesign, applyProposals, renderMarkdown, renderHtml, validateInput, buildMessages } from '../src/index.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../examples/${name}`, import.meta.url), 'utf8'));
 const input = () => read('input.example.json');
@@ -122,4 +122,51 @@ test('참가비 임시값은 10번에 사례에서 뽑았다고 쓰지 않고 �
   const md = renderMarkdown(input, output(), [], proposals.filter((p) => p.path === 'fee.amount'));
   assert.match(md, /사람이 임시로 정한 값/);
   assert.doesNotMatch(md, /1인 참가비 40,000원은\(는\) 참고 사례/);
+});
+
+// ── 완성품 불일치 경고 ─────────────────────────────────
+
+const seed = (name) => JSON.parse(readFileSync(new URL(`../examples/seeds/${name}.seed.json`, import.meta.url), 'utf8'));
+
+test('불일치: 완성품이 조사된 물건과 같으면 아무것도 빼지 않는다', () => {
+  const { input: filled, mismatch } = applyProposals(seed('조각장'));
+  assert.equal(mismatch, null);
+  assert.ok(filled.class.timetableReference && filled.class.positioningReference && filled.checkQuestions.length);
+  assert.ok(!renderMarkdown(filled, output()).includes('완성품이 조사된 물건과 다름'));
+});
+
+test('불일치: 띄어쓰기만 다르면 같은 물건으로 본다', () => {
+  const s = seed('조각장');
+  s.class.product = ' 은반지  1개 ';
+  assert.equal(applyProposals(s).mismatch, null);
+});
+
+test('불일치: 완성품을 바꾸면 이전 물건의 참고 입력을 빼고 10번 맨 위에 경고한다', () => {
+  const s = seed('조각장');
+  s.class.title = '나만의 동거울 만들기';
+  s.class.product = '동거울 1개';
+  const { input: filled, proposals, mismatch } = applyProposals(s);
+  assert.deepEqual(mismatch, { researched: '은반지 1개', product: '동거울 1개' });
+  assert.equal(filled.class.timetableReference, undefined);
+  assert.equal(filled.class.positioningReference, undefined);
+  assert.equal(filled.checkQuestions, undefined);
+  assert.equal(validateInput(filled).ok, true);
+  assert.ok(proposals.every((p) => p.provisional || p.basis.includes("'동거울 1개'에는 맞지 않을 수 있음")));
+
+  const md = renderMarkdown(filled, output(), [], proposals);
+  assert.match(md, /완성품이 조사된 물건과 다름 \(먼저 확인\)/);
+  assert.match(md, /'동거울 1개'에 대한 사례 조사는 아직 없음/);
+  assert.match(md, /주의: 완성품이 근거 조사를 한 물건\('은반지 1개'\)과 다름/);
+  assert.ok(md.indexOf('**완성품이 조사된 물건과 다름 (먼저 확인)**') < md.indexOf('**사례에서 뽑은 제안값**'));
+  assert.ok(!md.includes('은 종류: 925인지'));
+
+  const sent = JSON.stringify(buildMessages(filled));
+  assert.match(sent, /주의: 완성품이 바뀜/);
+  assert.ok(!sent.includes('진행 순서 참고 (은반지'));
+  assert.ok(!sent.includes('차별화 후보'));
+});
+
+test('불일치: 조사된 완성품이 적혀 있지 않은 입력은 경고하지 않는다', () => {
+  const { mismatch } = applyProposals(input());
+  assert.equal(mismatch, null);
 });

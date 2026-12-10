@@ -8,7 +8,7 @@ export { validateOutput, parseOutput, outputSchema } from './validate-output.js'
 export { buildMessages, buildRetryMessage, loadSystemPrompt } from './build-messages.js';
 export { renderMarkdown, renderHtml, buildDocument } from './render.js';
 export { deriveFacts } from './facts.js';
-export { proposeDesign, applyProposals, reference } from './propose.js';
+export { proposeDesign, applyProposals, productMismatch, reference } from './propose.js';
 
 /** 필수 입력이 빠졌을 때 던지는 오류. errors에 빠진 항목 목록이 들어 있다. */
 export class InputError extends Error {

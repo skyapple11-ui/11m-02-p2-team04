@@ -103,6 +103,14 @@ export function proposeDesign(category, ref = reference) {
  *   - fee.amount
  * @returns {{input: object, proposals: {path: string, label: string, text: string, basis: string}[]}}
  */
+/** 완성품이 조사된 완성품과 다른지 본다. 조사된 완성품이 적혀 있지 않으면 다르다고 보지 않는다. */
+export function productMismatch(input) {
+  const norm = (v) => String(v ?? '').replace(/\s+/g, '');
+  const researched = input.class?.researchedProduct;
+  if (!researched || !input.class?.product) return null;
+  return norm(researched) === norm(input.class.product) ? null : { researched, product: input.class.product };
+}
+
 export function applyProposals(seed, ref = reference) {
   const input = structuredClone(seed);
   const design = proposeDesign(input.heritage?.category, ref);
@@ -133,5 +141,17 @@ export function applyProposals(seed, ref = reference) {
     proposals.push({ path: 'fee.amount', label: '1인 참가비', text: formatWon(input.fee.amount), basis: input.fee.provisionalNote, provisional: true });
   }
 
-  return { input, proposals, design };
+  // 완성품을 바꿨으면, 이전 완성품을 조사해 만든 참고 입력은 맞지 않으므로 뺀다.
+  // 재료비·준비물·도구는 사람이 고쳤을 수도 있어 남기고, 양식 10번에서 확인하라고 알린다.
+  const mismatch = productMismatch(input);
+  if (mismatch) {
+    delete input.class.timetableReference;
+    delete input.class.positioningReference;
+    delete input.checkQuestions;
+    for (const p of proposals) {
+      if (!p.provisional) p.basis = `종목 전체 사례에서 나온 값이라 '${mismatch.product}'에는 맞지 않을 수 있음. ${p.basis}`;
+    }
+  }
+
+  return { input, proposals, design, mismatch };
 }

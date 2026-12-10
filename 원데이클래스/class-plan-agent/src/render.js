@@ -2,6 +2,7 @@
 // 양식(10개 항목)의 순서와 제목은 여기서 고정한다. AI는 양식을 바꿀 수 없다.
 
 import { deriveFacts, formatWon, formatPercent } from './facts.js';
+import { productMismatch } from './propose.js';
 
 // AI가 제안한 부분에 붙는 표시. 확정된 내용이 아니라, 팀이 정하기 전까지 넣어 둔 임시값(더미)이라는 뜻이다.
 // AI가 사람 확인 질문을 표현만 바꿔 다시 적는 경우를 걸러 내기 위한 비교. 글자 두 개씩 묶어 겹치는 비율을 본다.
@@ -127,7 +128,18 @@ export function buildDocument(input, ai, warnings = [], proposals = []) {
     ...(/^미정/.test(input.recruit.method) ? ['신청 방법 미정'] : []),
     ...(/^미정/.test(input.recruit.refundPolicy) ? ['환불·취소 기준 미정'] : []),
   ];
+  // 완성품이 조사된 완성품과 다르면 맨 위에 경고를 싣는다.
+  const mismatch = productMismatch(input);
+  const mismatchLines = mismatch
+    ? [
+        `완성품이 '${mismatch.product}'(으)로 입력됐지만, 이 종목의 근거 조사는 '${mismatch.researched}' 기준임. '${mismatch.product}'에 대한 사례 조사는 아직 없음`,
+        '진행 순서 참고, 차별화·기대효과 후보, 사람에게 확인할 질문은 이전 완성품 기준이라 뺐음. 5번과 9번은 근거 없이 쓰였으니 전승자와 다시 정해야 함',
+        '6번 준비물·도구와 7번 재료비는 입력값 그대로임. 이전 완성품의 값이 남아 있지 않은지 확인 필요',
+        ...(proposals.some((p) => !p.provisional) ? ['소요 시간·정원·참가비 제안값은 이 종목의 사례 전체에서 뽑은 값이라 여러 완성품이 섞여 있음. 새 완성품에 맞는지 확인 필요'] : []),
+      ]
+    : [];
   const groups = [
+    ['완성품이 조사된 물건과 다름 (먼저 확인)', mismatchLines],
     ['사례에서 뽑은 제안값', proposals.map(proposalLine)],
     ['사람에게 확인할 질문 (전승자·교육관)', input.checkQuestions ?? []],
     ['미입력·미정 항목', [...autoChecks.filter((c) => /미입력|7번 확인 필요/.test(c)), ...undecided]],
@@ -140,7 +152,8 @@ export function buildDocument(input, ai, warnings = [], proposals = []) {
     title: '원데이 클래스 개설 기획안',
     subtitle: cls.title,
     notice: `표기 안내: "${AI_MARK}" 표시가 붙은 부분은 확정된 내용이 아님. AI가 넣어 둔 임시값(더미)이며, 팀이 내용을 정하면 그 값으로 바꿈.`
-      + (proposals.length ? ` "${PROPOSAL_MARK}" 표시가 붙은 숫자는 다른 클래스 사례에서 뽑은 제안값이며, 근거는 10번에 있음.` : ''),
+      + (proposals.length ? ` "${PROPOSAL_MARK}" 표시가 붙은 숫자는 다른 클래스 사례에서 뽑은 제안값이며, 근거는 10번에 있음.` : '')
+      + (productMismatch(input) ? ` 주의: 완성품이 근거 조사를 한 물건('${productMismatch(input).researched}')과 다름. 10번 맨 위를 먼저 확인.` : ''),
     sections: [
       {
         heading: '1. 클래스 개요',

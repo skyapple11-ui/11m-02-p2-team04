@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { deriveFacts } from './facts.js';
+import { productMismatch } from './propose.js';
 
 /** 에이전트 지침(agent/system-prompt.md)을 읽어 온다. */
 export function loadSystemPrompt() {
@@ -28,6 +29,15 @@ export function buildMessages(input) {
         ...pos.effects.map((e) => `- 기대효과 후보: ${e}`),
       ]
     : [];
+  const mismatch = productMismatch(input);
+  const mismatchLines = mismatch
+    ? [
+        '',
+        '## 주의: 완성품이 바뀜',
+        `완성품이 '${mismatch.product}'(으)로 바뀌었고, 이 완성품에 대한 사례 조사는 없다. 입력의 도구·준비물·재료비는 이전 완성품('${mismatch.researched}') 기준일 수 있다.`,
+        '입력에 없는 공정·재료·도구를 지어내지 않는다. 완성품과 맞지 않아 보이는 입력은 needsCheck에 적는다. 다른 완성품의 사례나 수치를 근거로 차별화·기대효과를 쓰지 않는다.',
+      ]
+    : [];
   const user = [
     '아래 입력으로 원데이 클래스 개설 기획안의 AI 작성 부분을 JSON으로 작성하라.',
     '',
@@ -44,6 +54,7 @@ export function buildMessages(input) {
     `- 이미 입력된 안전 주의사항: ${(input.safetyNotes ?? []).length ? input.safetyNotes.join(' / ') : '없음'}`,
     ...refLines,
     ...posLines,
+    ...mismatchLines,
   ].join('\n');
 
   return { system: loadSystemPrompt(), user };

@@ -33,7 +33,7 @@ const MANAGER = { 조각장: '김', 소목장: '이', 창호장: '박', 단청�
 
 const base = (o) => ({
   heritage: { category: o.category, masterName: o.master, masterTitle: '보유자' },
-  class: { title: o.title, product: o.product, level: '입문', targetAge: o.targetAge, minPeople: 3, toolsAndMethods: o.tools },
+  class: { title: o.title, product: o.product, researchedProduct: o.product, level: '입문', targetAge: o.targetAge, minPeople: 3, toolsAndMethods: o.tools },
   schedule: { date: o.when[0], startTime: o.when[1] },
   place: {
     name: `대구무형유산전수교육관${ROOM[o.category] ? ' ' + ROOM[o.category] : ''}`,
